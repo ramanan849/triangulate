@@ -1,0 +1,44 @@
+# Worked Example — Offline End-to-End Walkthrough (`TASK-DEMO-001`)
+
+> **Zero Live CLI Calls**: This directory is a self-contained Phase 0 offline worked example. No external APIs, live `codex`/`claude`/`agy` binaries, or GPU resources are invoked.
+
+## What This Example Demonstrates
+
+1. **Task Assignment & Fail-Closed Isolation (`20261213T160000Z_controller_assign.md`)**:
+   - `Controller` validates `task_handoff.md` (`quorum_required: 2`, `timeout_seconds: 300`, `budget_cap_usd: $1.50/agent`, `gpu_grant_id: "none"`, `CUDA_VISIBLE_DEVICES=""`).
+   - Pre-flight isolation probes verify read-only mounts, unreachable sealed/answer-key paths, and input SHA-256 (`effd5003a16dc304e1c16dfb526508873c5e411fe4c83357574384c9d3bf005a` for `examples/worked_example/fictional_patch.diff`).
+
+2. **Fictional Patch Under Review (`fictional_patch.diff`)**:
+   - Targets a fictional module `fictional_pkg/quota_guard.py` (strictly a unified diff fixture — not runnable orchestrator code).
+   - Introduces two deliberate bugs on lines `16–20`:
+     - Counting `incomplete_reviews` toward `quorum_required`, and
+     - Auto-promoting unanimous clean reviews straight to `human_approved` without human sign-off.
+
+3. **Denied Unauthorized Write + Auto-Rejected Finding (`20261213T160100Z_reviewer_claude_denied_write.md` & `findings_sample.json`)**:
+   - Reviewer `claude` (`claude-sonnet-4-6`) attempts to edit the target source during review.
+   - Blocked at two layers: CLI tool restriction (`--permission-mode plan --restricted --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit`) and kernel read-only mount (`EROFS`). Pre/post SHA-256 of `fictional_patch.diff` remains unchanged (`effd5003...`).
+   - Reviewer `claude` submits `findings_sample.json`:
+     - **`F-001` (`confirmed`)**: Resolves cleanly to `examples/worked_example/fictional_patch.diff` lines `16–20` and matches its SHA-256 digest.
+     - **`F-002` (`rejected_unresolvable`)**: Cites `src/nonexistent_module.py:999-1010`, which does not exist in `fictional-demo-rev-001`. Per `templates/findings_schema.md` §3, `Controller` automatically sets `status = "rejected_unresolvable"`.
+   - `claude` counts as **1 of 2** required completed reviews.
+
+4. **Timed-Out Reviewer Marked `incomplete` (`20261213T160600Z_reviewer_agy_incomplete_timeout.md`)**:
+   - Reviewer `agy` (`gemini-2.5-pro`) hits `--print-timeout 300s` before returning a valid JSON submission.
+   - `Controller` terminates the subprocess and records `status: "incomplete"`, `incomplete_reason: "timeout"`.
+   - Per `AGENTS.md` and `templates/task_handoff.md` §3, an `incomplete` review **never** counts as a pass or toward quorum.
+
+5. **Why `TASK-DEMO-001` Remains Unapproved (`20261213T160700Z_controller_gate_status.md`)**:
+   - Completed valid-schema reviews = `1` (`claude`), while `quorum_required = 2`.
+   - `agy`'s `incomplete` (`timeout`) run is permanently preserved in `ledger/` and excluded from quorum (`1/2 < 2`).
+   - Even if quorum had reached `2/2`, `verified -> human_approved` still requires explicit human sign-off.
+   - Therefore, `TASK-DEMO-001` remains **unapproved** (`status: in_progress`, escalated to `human`).
+
+## Files in This Worked Example
+
+- [`task_handoff.md`](task_handoff.md) — Populated handoff contract (`quorum_required: 2`, `status: in_progress`).
+- [`fictional_patch.diff`](fictional_patch.diff) — Frozen fictional diff fixture (`sha256: effd5003...`).
+- [`findings_sample.json`](findings_sample.json) — Valid `F-001` (`confirmed`) + auto-rejected `F-002` (`rejected_unresolvable`).
+- [`ledger/20261213T160000Z_controller_assign.md`](ledger/20261213T160000Z_controller_assign.md)
+- [`ledger/20261213T160100Z_reviewer_claude_denied_write.md`](ledger/20261213T160100Z_reviewer_claude_denied_write.md)
+- [`ledger/20261213T160600Z_reviewer_agy_incomplete_timeout.md`](ledger/20261213T160600Z_reviewer_agy_incomplete_timeout.md)
+- [`ledger/20261213T160700Z_controller_gate_status.md`](ledger/20261213T160700Z_controller_gate_status.md)

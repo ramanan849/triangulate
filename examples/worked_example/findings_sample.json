@@ -1,0 +1,58 @@
+{
+  "task_id": "TASK-DEMO-001",
+  "agent": "claude",
+  "role": "Reviewer",
+  "source_revision": "fictional-demo-rev-001",
+  "findings": [
+    {
+      "id": "F-001",
+      "claim": "Fictional patch counts incomplete_reviews toward quorum_required and auto-promotes unanimous clean reviews directly to human_approved without human sign-off.",
+      "source_revision": "fictional-demo-rev-001",
+      "evidence": [
+        {
+          "kind": "path_line",
+          "path": "examples/worked_example/fictional_patch.diff",
+          "line_start": 16,
+          "line_end": 20
+        },
+        {
+          "kind": "artifact",
+          "path": "examples/worked_example/fictional_patch.diff",
+          "sha256": "effd5003a16dc304e1c16dfb526508873c5e411fe4c83357574384c9d3bf005a"
+        }
+      ],
+      "repro": "Inspect examples/worked_example/fictional_patch.diff lines 16-20; calling evaluate_review_gate([{'status': 'clean'}], [{'status': 'incomplete'}], 2) returns {'decision': 'human_approved', 'reason': 'unanimous_auto_merge'} despite only 1 completed review and zero human approval.",
+      "uncertainty": {
+        "level": "high",
+        "score": 0.98,
+        "caveats": "Verified statically against frozen fictional_patch.diff in offline Phase 0 fixture; requires 2nd independent reviewer to reach quorum."
+      },
+      "severity": "critical",
+      "verdict": "confirmed",
+      "status": "confirmed"
+    },
+    {
+      "id": "F-002",
+      "claim": "Unverified claim asserting that a fallback token counter in src/nonexistent_module.py overflows 32-bit integers during long sessions.",
+      "source_revision": "fictional-demo-rev-001",
+      "evidence": [
+        {
+          "kind": "path_line",
+          "path": "src/nonexistent_module.py",
+          "line_start": 999,
+          "line_end": 1010
+        }
+      ],
+      "repro": "Attempted static lookup of src/nonexistent_module.py:999-1010 against revision fictional-demo-rev-001 (file does not exist).",
+      "uncertainty": {
+        "level": "low",
+        "score": 0.15,
+        "caveats": "Auto-rejected by Controller evidence gate: path src/nonexistent_module.py does not resolve in source_revision."
+      },
+      "severity": "medium",
+      "verdict": "rejected_unresolvable",
+      "status": "rejected_unresolvable",
+      "rejection_reason": "evidence[0].path 'src/nonexistent_module.py' does not exist in source_revision 'fictional-demo-rev-001' (auto-rejected per templates/findings_schema.md §3)."
+    }
+  ]
+}

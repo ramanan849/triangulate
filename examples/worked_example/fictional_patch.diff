@@ -1,0 +1,21 @@
+# FICTIONAL WORKED EXAMPLE DIFF (Phase 0 Offline Fixture — NOT Orchestrator Code)
+# Target: fictional_pkg/quota_guard.py at fictional revision "fictional-demo-rev-001"
+diff --git a/fictional_pkg/quota_guard.py b/fictional_pkg/quota_guard.py
+index 1111111..2222222 100644
+--- a/fictional_pkg/quota_guard.py
++++ b/fictional_pkg/quota_guard.py
+@@ -18,6 +18,10 @@ def evaluate_review_gate(completed_reviews, incomplete_reviews, quorum_required):
+     if quorum_required < 1:
+         raise ValueError("quorum_required must be >= 1")
+-    valid_count = len(completed_reviews)
+-    if valid_count < quorum_required:
+-        return {"decision": "unapproved", "reason": "quorum_unmet"}
+-    return {"decision": "verified", "reason": "quorum_met"}
++    # BUG (fictional): mistakenly counts incomplete_reviews (e.g. timeouts) toward quorum
++    # and auto-promotes directly to human_approved without human sign-off!
++    effective_count = len(completed_reviews) + len(incomplete_reviews)
++    if effective_count < quorum_required:
++        return {"decision": "unapproved", "reason": "quorum_unmet"}
++    if all(r.get("status") == "clean" for r in completed_reviews):
++        return {"decision": "human_approved", "reason": "unanimous_auto_merge"}
++    return {"decision": "verified", "reason": "quorum_met"}

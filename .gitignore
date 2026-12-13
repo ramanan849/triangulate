@@ -1,0 +1,22 @@
+# Private agent scratch (keep directory structure via .gitkeep)
+agents/*/scratch/*
+!agents/*/scratch/.gitkeep
+
+# Plans, findings, and run outputs stay out of git
+plans/
+findings/
+runs/
+*.log
+
+# Python environments and caches
+.venv/
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets and credentials
+.env
+.env.*
+*.key
+*.pem
