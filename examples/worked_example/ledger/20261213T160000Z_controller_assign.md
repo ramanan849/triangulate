@@ -18,11 +18,11 @@
    - `CUDA_VISIBLE_DEVICES=""` verified in both agent launch environments (0 GPUs visible).
    - Dev node (`gokul-dev`) CPU-only policy confirmed; bench SSH key unmounted.
 3. **Read-only & blind-isolation probe**:
-   - Target snapshot & policy files (`AGENTS.md`, `CLAUDE.md`, `.gemini/GEMINI.md`) kernel-mounted read-only (`mount -o ro,bind` probe write returned `EROFS`).
+   - Target snapshot & policy files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) kernel-mounted read-only (`mount -o ro,bind` probe write returned `EROFS`).
    - Sealed sibling submissions dir (`runs/TASK-DEMO-001/sealed/`) and external answer key unreachable (`ENOENT`/`EACCES`).
    - Distinct model families verified:
-     - `claude` -> `claude-sonnet-4-6` (Anthropic Claude)
-     - `agy` -> `gemini-2.5-pro` (Google Gemini)
+     - `claude` -> `claude-sonnet-5-5` (Anthropic Claude)
+     - `agy` -> `gemini-4-carbon-high` (Google Gemini)
 
 ## State Transition
 

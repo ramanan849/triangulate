@@ -9,8 +9,8 @@
 
 | Participant | Model | Run Status | Incomplete Reason | Counts Toward Quorum? | Findings Summary |
 |---|---|---|---|---|---|
-| `claude` | `claude-sonnet-4-6` | `submitted` | `null` | **Yes** (`1`) | `F-001` (`confirmed`), `F-002` (`rejected_unresolvable`) |
-| `agy` | `gemini-2.5-pro` | `incomplete` | `timeout` | **No** (`0`) | None (timed out at `300s`) |
+| `claude` | `claude-sonnet-5-5` | `submitted` | `null` | **Yes** (`1`) | `F-001` (`confirmed`), `F-002` (`rejected_unresolvable`) |
+| `agy` | `gemini-4-carbon-high` | `incomplete` | `timeout` | **No** (`0`) | None (timed out at `300s`) |
 
 ## Decision: Task Remains Unapproved (`status: in_progress`)
 

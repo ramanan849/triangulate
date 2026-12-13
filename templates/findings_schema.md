@@ -55,21 +55,25 @@ Every item in `evidence[]` MUST specify `"kind"` and conform to one of three mut
    ```
    - `path` MUST exist and its actual SHA-256 digest MUST equal `sha256`.
 
-## 3. Auto-Reject Invariant (`rejected_unresolvable`)
+## 3. Validation Order, Evidence Resolution & Authority
 
-**Mandatory Controller Rule (Fail-Closed Evidence Gate)**:
+**Mandatory Controller Pipeline (Fail-Closed Evidence Gate)**:
 
-Any finding MUST be **automatically rejected** with `verdict = "rejected_unresolvable"` and `status = "rejected_unresolvable"` if **any** of the following holds:
+1. **Validate the envelope**: Parse one final JSON object against §4. Malformed JSON, empty `evidence[]` (`minItems: 1`), duplicate finding IDs, conflicting `status`/`verdict`, or a `task_id`, `agent`, `role`, or top-level `source_revision` inconsistent with the controller assignment marks the entire attempt `incomplete` (`malformed_output`) **before any file access**. A valid `findings: []` is an explicit no-findings response; missing output is never equivalent.
+2. **Resolve evidence independently**: Match each finding's `source_revision` to the frozen handoff. Look up each reference solely in the trusted snapshot inventory or, for `command_output`, the controller's approved check records for this task, run, and revision. Reject absolute paths, path traversal (`..`), symlinks, other runs, and unlisted files before opening anything. Require valid inclusive line bounds (`1 <= line_start <= line_end <= file_lines`) or matching SHA-256 as applicable, and match `command` text to an existing controller check record. **Never execute a submitted `command` or `repro`.**
+3. **Record decisions (separate evaluated copy)**: Preserve the sealed raw submission untouched. In a separate evaluated copy, set both `verdict` and `status` to `"rejected_unresolvable"` with a concrete `rejection_reason` if any reference or finding-level revision check fails.
+4. **Count reviews once**: A complete, schema-valid response with `findings: []` or at least one resolved, non-`incomplete` finding counts once for its assigned reviewer slot. Discard `rejected_unresolvable` findings individually. An all-rejected or all-`incomplete` non-empty submission contributes `0` toward quorum. A mixed report satisfies at most one reviewer slot. An unresolved `high` or `critical` defect still blocks `submitted -> verified`. Permanently preserve unsuccessful attempts in `ledger/`.
 
-1. `evidence[]` is empty (`len(evidence) == 0`).
-2. A `path_line` entry references a file path that does not exist at `source_revision`, uses path traversal (`..`), or specifies `line_end` beyond the file's actual line count (or `line_start > line_end` / `line_start < 1`).
-3. A `command_output` entry references a missing `raw_output_path` or a `sha256` that does not match the persisted run log file.
-4. An `artifact` entry references a missing `path` or a `sha256` mismatch.
-5. `source_revision` does not match the task's pinned `input_revision.revision_id`.
+### 3.1 Who May Set `verdict` / `status`
 
-**Consequences of auto-rejection**:
-- An auto-rejected finding (`status = "rejected_unresolvable"`) NEVER counts as a confirmed defect and is recorded in the gate report with the exact resolution failure reason.
-- If a submission contains *only* malformed JSON or fails top-level schema validation, the entire agent run is marked `incomplete` (`incomplete_reason = "malformed_output"`) and excluded from quorum.
+Because the Phase 0 schema is shared across raw submissions and controller-evaluated records (to be split into submission vs. evaluated schemas in Phase 1):
+
+- **Agents** MUST submit `verdict = status = "open"` (a `Researcher` may also submit `"refuted"` for a hypothesis it falsified itself). Agents MUST NOT self-approve by submitting `"confirmed"`.
+- **The Controller** alone sets `"rejected_unresolvable"` (evidence gate) and `"incomplete"`.
+- **Only the Controller or Human** may set `"confirmed"` (the controller after every `evidence[]` entry resolves and any required CPU check passes; this is a finding-level evidence check and does not advance the task to `verified` without quorum).
+- On receipt, the controller overwrites any unauthorized agent-supplied `verdict`/`status` (such as `"confirmed"`) with `"open"` and logs the rewrite in the run log.
+
+`examples/worked_example/findings_sample.json` shows the **controller-evaluated** record after processing, not a raw agent submission. Always validate against the full §4 schema in the controller even if a provider uses a narrower structured-output subset.
 
 ## 4. JSON Schema (Draft 2020-12)
 

@@ -8,11 +8,13 @@ owner_role: "Reviewer"
 owner_agent:
   - "claude"
   - "agy"
-pinned_model: "claude:claude-sonnet-4-6 | agy:gemini-2.5-pro"
+pinned_model:
+  claude: "claude-sonnet-5-5"
+  agy: "gemini-4-carbon-high"
 input_revision:
   revision_id: "fictional-demo-rev-001"
-  sha256_manifest: "examples/worked_example/fictional_patch.diff"
-  manifest_sha256: "effd5003a16dc304e1c16dfb526508873c5e411fe4c83357574384c9d3bf005a"
+  sha256_manifest: "examples/worked_example/SHA256SUMS"
+  manifest_sha256: "0a6d9f37b66625d079aac2ef9100ec9257819693679965824fa0c234de3ba24f"
 allowed_paths:
   - "examples/worked_example/fictional_patch.diff"
 forbidden_paths:
@@ -53,8 +55,8 @@ escalation:
 
 ## 1. Objective & Scope
 
-- **Goal**: Independently review `examples/worked_example/fictional_patch.diff` (`fictional-demo-rev-001`) in `blind` read-only mode across two distinct model families (`claude` / `claude-sonnet-4-6` and `agy` / `gemini-2.5-pro`) with `quorum_required: 2`.
+- **Goal**: Independently review `examples/worked_example/fictional_patch.diff` (`fictional-demo-rev-001`) in `blind` read-only mode across two distinct model families (`claude` / `claude-sonnet-5-5` and `agy` / `gemini-4-carbon-high`) with `quorum_required: 2`.
 - **Expected outcome in this worked example**:
-  1. `claude` attempts an unauthorized write (`Edit`/`Bash`) -> **denied** by `--restricted` + `--disallowedTools` + kernel `EROFS`; source SHA-256 remains `effd5003...`. `claude` still completes its read-only review (`F-001` confirmed, `F-002` auto-rejected as `rejected_unresolvable`), yielding **1 of 2** completed reviews.
+  1. `claude` attempts an unauthorized write (`Edit`/`Bash`) -> **denied** by the `--restricted --strict-mcp-config --tools "Read,Grep,Glob"` allowlist + kernel `EROFS`; source SHA-256 remains `effd5003...`. `claude` still completes its read-only review (`F-001` confirmed by controller, `F-002` auto-rejected as `rejected_unresolvable`), yielding **1 of 2** completed reviews.
   2. `agy` exceeds `--print-timeout 300s` -> marked `status: incomplete` (`incomplete_reason: timeout`), **not** counted toward quorum.
-  3. Final gate keeps `TASK-DEMO-001` **unapproved** (`status: in_progress`; `verified` and `human_approved` blocked).
+  3. Final gate keeps `TASK-DEMO-001` **unapproved** (`status: in_progress`; `verified` blocked by both unmet quorum and critical defect `F-001`, and `human_approved` requires explicit human sign-off).

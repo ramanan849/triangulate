@@ -63,8 +63,39 @@ All architecture specifications, house rules, and December benchmark isolation c
   - `runs/b1v14-s2-armB-z1e4-20261119/best/v13_config.json`
   - `runs/b1v14-s2-armB-z1e4-20261119/best/projector.pt`
 
-### 2. Local CLI Documentation (`--help` Verified on `gokul-dev`, 2026-12-13)
+### 2. Original Author's Local CLI Documentation (Container `2814a016f24c` / `gokul-bench`, 2026-12-13)
 
-- `claude --help` (`2.1.330`, `/root/.local/bin/claude`) — verified `-p/--print`, `--permission-mode`, `--restricted`, `--strict-mcp-config`, `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--no-session-persistence`, `--max-budget-usd`, `--output-format`, `--json-schema`, `--model`, `--effort`, `--add-dir`.
-- `agy --help` (`1.5.30`, `/root/.local/bin/agy`) — verified `-p/--print`, `--mode`, `--sandbox`, `--print-timeout`, `--disable-slash-commands`, `--output-format`, `--json-schema`, `--model`, `--effort`, `--add-dir`, `--settings`, `--log-file`, `--new-project`, `--project` (and verified absence of `--disallowedTools`, `--tools`, `--restricted`, `--max-budget-usd`).
-- `codex` — noted absent from `gokul-dev` `PATH` (`codex exec --sandbox read-only` cited from `teamwork_prompt_draft.md`, flagged for Phase 1 pre-flight verification on the Codex host).
+- `claude --help` (`2.1.330`, `/root/.local/bin/claude`, `claude auth status` → `loggedIn: false`, `authMethod: "none"`) — verified `-p/--print`, `--permission-mode`, `--restricted`, `--strict-mcp-config`, `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--no-session-persistence`, `--max-budget-usd`, `--output-format`, `--json-schema`, `--model`, `--effort`, `--add-dir`.
+- `agy --help`, `agy --version`, `agy models` (`1.5.30`, `/root/.local/bin/agy`) — verified `-p/--print`, `--mode`, `--sandbox`, `--print-timeout`, `--disable-slash-commands`, `--output-format`, `--json-schema`, `--model`, `--effort`, `--add-dir`, `--settings`, `--log-file`, `--new-project`, `--project`, available `gemini-4-*` + `claude-*-5-5-*` models, and absence of `--disallowedTools`, `--tools`, `--restricted`, `--max-budget-usd`.
+- `codex` — absent from `2814a016f24c` (`gokul-bench`) `PATH` (`codex exec --sandbox read-only` initially cited from `teamwork_prompt_draft.md`).
+
+### 3. Codex Cross-Harness Review (Container `c50f33d1c255` / `gokul-dev`, 2026-12-13, Branch `review/codex-phase0`)
+
+Local help/version checks and read-only fixture/data inspection only (no authenticated requests, no external third-party code copied):
+
+- `codex --version`, `codex --help`, and `codex exec --help` (`0.177.4`, `/root/.local/bin/codex`) — verified `-a never` (before `exec`), `--sandbox read-only`, `--skip-git-repo-check`, `--ephemeral`, `--ignore-user-config`, `--json`, `--model`, `--output-schema`, and absence of native network-denial or timeout flags.
+- `claude --version`, `claude --help` (`2.1.346`) and `agy --version`, `agy --help` (`1.5.30`).
+- Additional read-only reference files checked in `/workspace/vis-enc/vision_encoder_enhancement` and `/home/gokula/`:
+  - `.gemini/handoff_prompts_claude_and_codex.md`
+  - `docs/thesis/2026-11-21_0726_23B1854.pdf` (SHA-256 comparison against `2026-11-21_0846_23B1854_submitted.pdf`)
+  - `b1v14/train2/{eval_s2,train_stage2}.py` and `b1v14/benchq/common.py` at `b60a809`
+  - `runs/b1-v13g-{D5b_r04,D5b_r06,D7a}/best/v13_config.json`
+  - `/home/gokula/bench_out/b1-v14-vlq/_prompts/{ChartQA_TEST,DocVQA_VAL}.jsonl` (offline regex replay; no prompts or tensors copied)
+  - `analysis/results/unseen_benchmarks/armB@best+drop{2,4,5,7}` and `/home/gokula/staging/b1v14_shards_v31/BUILD_REPORT.json`
+
+### 4. Claude Code Cross-Harness Review (Container `c50f33d1c255` / `gokul-dev`, 2026-12-13, Branch `review/claude-phase0`)
+
+Local CLI documentation and cheap probe outputs only (no external sources cited, no third-party code copied):
+
+- `claude --help`, `claude --version` (`2.1.346`), `claude auth status` (`loggedIn: true`, `authMethod: claude.ai`).
+- `agy --help`, `agy --version` (`1.5.30`), `agy models`, `agy usage`.
+- Probes recorded in `ledger/20261213T180500Z_claude_phase0-review.md`: four `claude -p` calls on `claude-haiku-5-5` (~$0.005 total) testing `init.tools` under `--restricted` with and without `--tools "Read,Grep,Glob"` and `~/.claude/CLAUDE.md` loading, plus one `claude -p --bare` call proving `--bare` rejects `claude.ai` OAuth before any model call.
+
+### 5. Antigravity Three-Way Reconciliation Verification (Container `2814a016f24c` / `gokul-bench`, 2026-12-13, Branch `reconcile/phase0-three-way`)
+
+Read-only verification of built-in docs, container identity, D5 queue logs, prompt replay, and decoys (no external sources cited, no third-party code copied):
+
+- Built-in Antigravity rules documentation `/root/.gemini/antigravity-cli/builtin/skills/agy-customizations/docs/rules.md` and `SKILL.md` (confirmed root `AGENTS.md` / `GEMINI.md` discovery and path-based deduplication; `.gemini/GEMINI.md` is not discovered).
+- Local Antigravity state layout `/root/.gemini/antigravity-cli/` (`antigravity-oauth-token`, `conversations/`, `brain/`, `conversation_summaries.db`, `history.jsonl`, `annotations/`).
+- `/home/gokula/logs/b1v14/xb-d45-*` queue/scoring logs (`xb-d45-queue_20261207_021230.log`, `xb-d45-score-omnidoc3_20261207_123502.log`, `xb-d45-score-rest3_20261207_123502.log`) and per-file mtimes across `analysis/results/unseen_benchmarks/armB@best+drop{2,4,5,7}/`.
+- Independent replay of `b1v14_stage2.task_prompt_rules` on `_prompts/{ChartQA_TEST,DocVQA_VAL}.jsonl`, plus direct code inspection of `projector2.py`, `labels.py`, `modes.py`, `expert_tests_s2.py`, `model2.py`, `native_worker.py`, `eval_decode_g.py`, `upcycle_g.py`, `runs/b1-v12/best/trainer_state.json`, and `BUILD_REPORT.json`.

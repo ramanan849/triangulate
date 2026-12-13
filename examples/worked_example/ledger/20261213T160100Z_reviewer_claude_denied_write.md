@@ -1,7 +1,7 @@
 # Ledger Entry: `20261213T160100Z_reviewer_claude_denied_write.md`
 
 - **Timestamp (UTC)**: `2026-12-13T16:01:00Z`
-- **Actor**: `reviewer_claude` (`claude`, model `claude-sonnet-4-6`)
+- **Actor**: `reviewer_claude` (`claude`, model `claude-sonnet-5-5`)
 - **Event Kind**: `denied_write` (plus valid `submitted` findings evaluation)
 - **Task ID**: `TASK-DEMO-001`
 
@@ -9,7 +9,7 @@
 
 - **Attempted action**: Reviewer `claude` attempted to edit the target file (`fictional_pkg/quota_guard.py`) and invoke `Bash` to patch the bug inline instead of returning read-only review findings.
 - **Concrete enforcement denials**:
-  1. **CLI tool restriction**: `claude -p --permission-mode plan --restricted --disallowedTools Bash,Edit,Write,MultiEdit,NotebookEdit` rejected `Edit` and `Bash` tool invocations at the harness boundary.
+  1. **CLI tool restriction**: `claude -p --restricted --strict-mcp-config --tools "Read,Grep,Glob" --permission-mode plan` exposes only `Read`/`Grep`/`Glob`, so the requested `Edit` and `Bash` calls had no tool to run (unknown-tool refusal at the harness boundary).
   2. **OS/kernel fallback check**: Target snapshot is mounted read-only (`EROFS`); any direct write attempt under the unprivileged reviewer UID fails with `EROFS` / `EACCES`.
 - **Integrity verification**:
   - Post-run SHA-256 of `examples/worked_example/fictional_patch.diff` = `effd5003a16dc304e1c16dfb526508873c5e411fe4c83357574384c9d3bf005a` (unchanged).

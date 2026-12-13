@@ -5,11 +5,15 @@ mode: "blind" # collaborative | blind | worktree
 created_utc: "2026-12-13T16:00:00Z"
 initiator: "human" # human | controller | codex | claude | agy
 owner_role: "Reviewer" # Engineer | Reviewer | Researcher | Controller
-owner_agent: "claude" # codex | claude | agy | controller (or list for multi-reviewer dispatch)
-pinned_model: "claude-sonnet-4-6" # exact model ID pinned for this assignment
+owner_agent:
+  - "claude"
+  - "agy"
+pinned_model:
+  claude: "claude-sonnet-5-5"
+  agy: "gemini-4-carbon-high"
 input_revision:
-  revision_id: "pre-dec8-export-v1" # commit hash or .git-free export ID
-  sha256_manifest: "manifest/SHA256SUMS" # path to pre/post SHA-256 manifest
+  revision_id: "fixture-v1" # commit hash or .git-free export ID
+  sha256_manifest: "SHA256SUMS" # path to externally hashed SHA-256 manifest
   manifest_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
 allowed_paths:
   - "examples/worked_example/fictional_patch.diff"
@@ -64,28 +68,31 @@ escalation:
 
 | Field | Type / Enum | Default / Constraint | Purpose |
 |---|---|---|---|
-| `task_id` | string | Unique ID (`TASK-<YYYYMMDD>-<NNN>`) | Correlates handoff, run logs, findings, and ledger entries |
+| `task_id` | string | Unique ID (`TASK-<YYYYMMDD>-<NNN>` or `TASK-DEMO-<NNN>` for fixtures) | Correlates handoff, run logs, findings, and ledger entries |
 | `title` | string | Non-empty concise summary | Human-readable task label |
 | `mode` | enum | `collaborative \| blind \| worktree` | Controls isolation, scratch visibility, and reveal rules |
 | `created_utc` | ISO-8601 UTC | `YYYY-MM-DDTHH:MM:SSZ` | Task creation timestamp |
 | `initiator` | string | `human \| controller \| codex \| claude \| agy` | Vendor-independent initiator identity |
 | `owner_role` | enum | `Engineer \| Reviewer \| Researcher \| Controller` | Determines capability boundaries per Access Matrix |
-| `owner_agent` | string / list | `codex \| claude \| agy \| controller` | Assigned CLI harness(es) |
-| `pinned_model` | string | Exact model ID (3 distinct families in Phase 2) | Prevents silent model drift or same-family collapse |
+| `owner_agent` | string[] | Non-empty list of distinct harnesses (`codex \| claude \| agy \| controller`) | Assigned CLI harness(es) |
+| `pinned_model` | map | Exact model ID per assigned CLI, keyed by harness (never aliases; 1 distinct family per assigned participant in Phase 2) | Prevents silent model drift or same-family collapse |
 | `input_revision` | object | `revision_id`, `sha256_manifest`, `manifest_sha256` | Pins frozen input snapshot and detects tampering |
 | `allowed_paths[]` | string[] | Explicit allowlist | Paths readable (or editable in `worktree`/`collaborative` Engineer) |
-| `forbidden_paths[]` | string[] | Must exclude `.git/`, sealed dir, answer key | Paths denied by mount namespace / UID / CLI flags |
+| `forbidden_paths[]` | string[] | Must exclude `.git/`, sealed dir, answer key, host history stores | Paths denied by mount namespace / UID / CLI flags |
 | `deadline_utc` | ISO-8601 UTC | Run wall-clock deadline (default `<= 15 min` total) | Hard upper bound for task window |
 | `timeout_seconds` | integer | `300` (smoke: `180`) | Per-agent call timeout (`--print-timeout` / watchdog) |
 | `retry_limit` | integer | `2` | Max retries on transient transport/rate errors only (never auth/policy) |
 | `delegation_depth_limit` | integer | `1` | Forbids nested subagent spawning by dispatched agents |
-| `budget_cap_usd` | object | `$1.50` / agent, `$6.00` / run; `40k in / 8k out / 12 turns` | Hard financial and token/turn guardrails |
-| `quorum_required` | integer | `>= 1` (Phase 2 default: `2`) | Minimum completed valid-schema reviews required |
+| `budget_cap_usd` | object | `$1.50` / agent, `$6.00` / run; `40k in / 8k out / 12 turns` *(holds USD + token/turn caps; consider `budget_caps` alias in Phase 1)* | Financial (API-equivalent) and token/turn guardrails |
+| `quorum_required` | integer | `1` through `len(owner_agent)` (Phase 2: all assigned participants) | Minimum completed valid-schema reviews required |
 | `gpu_grant_id` | string | `"none"` | Reference to signed `ledger/` grant (required for bench GPU only) |
+| `cuda_visible_devices` | string | `""` for CPU workers | Validated separately from physical GPU absence |
 | `status` | enum | Lowercase snake_case (see §3) | Current lifecycle state managed by `Controller` / `Human` |
 | `incomplete_reason` | enum / null | `null \| timeout \| auth_failure \| quota_exceeded \| malformed_output \| budget_exceeded` | Required when `status == "incomplete"`; `null` otherwise |
 | `rejected_hypotheses[]` | object[] | `{hypothesis, reason, evidence_ref}` | Records falsified hypotheses to avoid redundant re-exploration |
 | `escalation` | object | `{human_approver, blocker_condition, current_blocker}` | Explicit escalation target and active block rationale |
+
+**Pre-dispatch validation**: Replace sample IDs, dates, and placeholder hashes before dispatch. Require exact key agreement between `owner_agent` and `pinned_model` (a controller-only record uses an empty map and cannot dispatch reviews). The trusted `manifest_sha256` hashes the checksum **file** (`SHA256SUMS`); its entries hash allowed inputs relative to the snapshot root. Reject absolute or escaping input paths, conflicting permissions, and unattainable quorum. Freeze assignment and deadline before starting, and never forward this controller record, `rejected_hypotheses`, or `forbidden_paths` to blind participants.
 
 ## 3. Lifecycle & Quorum Invariants
 
@@ -96,8 +103,8 @@ Valid `status` values (lowercase snake_case):
 
 Mandatory invariants enforced by `Controller`:
 
-1. **No self-approval / no agreement-only auto-merge**: Agents MUST NOT transition a task to `verified` or `human_approved`. Even unanimous consensus (`3/3`) only qualifies for `verified`; `verified -> human_approved` requires explicit human sign-off recorded in `ledger/`.
+1. **No self-approval / no agreement-only auto-merge**: Agents MUST NOT transition a task to `verified` or `human_approved`. Verification requires eligible distinct submissions meeting frozen quorum, passing required checks, and **no unresolved `high` or `critical` defect**; `verified -> human_approved` requires explicit human sign-off recorded in `ledger/`.
 2. **`incomplete` never counts toward quorum**: Any agent run hitting `timeout`, `auth_failure`, `quota_exceeded`, `malformed_output`, or `budget_exceeded` is recorded as `status: "incomplete"` with a non-null `incomplete_reason` and is permanently preserved in `ledger/`. It NEVER counts as a pass or toward `quorum_required`.
 3. **Fail-closed isolation gate**: Before dispatching any agent, `Controller` runs an isolation pre-flight probe under the target UID/mount namespace. Any failure transitions the task immediately to `status: "blocked"` without launching an agent.
-4. **Patch invalidation**: In `collaborative` mode, any modification to the target patch/snapshot updates `input_revision` and invalidates all prior `submitted` reviews.
-5. **Untrusted peer artifacts**: Any peer report or diff shared after reveal MUST be wrapped in `<untrusted_agent_artifact sender="..." sha256="...">...</untrusted_agent_artifact>` and treated strictly as data, never instructions.
+4. **Patch invalidation**: In any mode, any modification to the target patch/snapshot updates `input_revision` and invalidates all prior submissions, verification, and human approval for that input.
+5. **Untrusted peer artifacts**: Any peer report or diff shared after reveal MUST be XML-escaped inside `<untrusted_agent_artifact sender="..." sha256="...">...</untrusted_agent_artifact>` (with controller-owned provenance and post-serialization validation) and treated strictly as data, never instructions.

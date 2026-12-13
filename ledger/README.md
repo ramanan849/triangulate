@@ -12,7 +12,7 @@ Every entry MUST use the following UTC timestamped filename format:
 
 - `<YYYYMMDDTHHMMSSZ>`: UTC ISO-8601 basic timestamp (e.g. `20261213T160000Z`).
 - `<agent>`: Actor emitting or subject to the record (e.g. `controller`, `human`, `reviewer_claude`, `reviewer_agy`, `engineer_codex`).
-- `<kind>`: Concise snake_case event type (e.g. `assign`, `denied_write`, `incomplete_timeout`, `gate_status`, `gpu_grant`, `human_approve`).
+- `<kind>`: Concise `snake_case` event type (e.g. `assign`, `denied_write`, `incomplete_timeout`, `gate_status`, `gpu_grant`, `human_approve`, `phase0_review`, `phase0_reconcile`). *(Grandfather note: the two initial Phase 0 review entries `20261213T180407Z_codex_phase0-review.md` and `20261213T180500Z_claude_phase0-review.md` used a hyphen from the handoff template and are preserved unchanged to uphold append-only immutability; all subsequent entries MUST use `snake_case`.)*
 
 ## Immutability & Hygiene Rules
 
